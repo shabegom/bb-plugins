@@ -152,7 +152,7 @@ export function ChildThreadList({
                 aria-label={`Open child thread: ${title}, ${statusWord(needsYou, running)}`}
                 onClick={() => onOpen(child.id)}
                 className={cn(
-                  "group/child relative flex h-6 min-w-0 flex-1 items-center gap-1.5 rounded px-1 text-left transition-colors motion-reduce:transition-none",
+                  "group/child relative flex h-6 [@media(pointer:coarse)]:min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded px-1 text-left transition-colors motion-reduce:transition-none",
                   isActive ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60",
                   needsYou && "bg-amber-500/10 hover:bg-amber-500/15",
                 )}
@@ -194,7 +194,7 @@ export function ChildThreadList({
                       return next;
                     });
                   }}
-                  className="flex shrink-0 items-center gap-0.5 rounded px-1 text-2xs tabular-nums text-muted-foreground/50 hover:bg-sidebar-accent hover:text-foreground"
+                  className="flex shrink-0 items-center gap-0.5 rounded px-1 text-2xs tabular-nums text-muted-foreground/50 hover:bg-sidebar-accent hover:text-foreground [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-center"
                 >
                   {grandchildren.length}
                   <Icon
