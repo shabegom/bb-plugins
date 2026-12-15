@@ -70,7 +70,7 @@ export function ChildThreadBadge({
         onToggle();
       }}
       className={cn(
-        "pointer-events-auto flex h-4 shrink-0 items-center gap-1 rounded-full px-1 text-2xs font-medium transition-colors motion-reduce:transition-none",
+        "pointer-events-auto flex h-4 [@media(pointer:coarse)]:h-auto shrink-0 items-center gap-1 rounded-full px-1 text-2xs [@media(pointer:coarse)]:text-xs font-medium transition-colors motion-reduce:transition-none",
         needsYou
           ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
           : "bg-muted text-muted-foreground/70",
