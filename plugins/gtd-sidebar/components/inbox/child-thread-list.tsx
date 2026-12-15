@@ -30,6 +30,12 @@ export interface ChildThreadListProps {
   depth?: number;
 }
 
+const openFinishedGroups = new Set<string>();
+
+function finishedGroupKey(threads: readonly PluginSidebarThread[], depth: number): string {
+  return `${depth}:${threads[0]?.parentThreadId ?? "root"}`;
+}
+
 export function ChildThreadList({
   threads,
   childrenByParent,
@@ -46,7 +52,19 @@ export function ChildThreadList({
    */
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set<string>());
 
+  const groupKey = finishedGroupKey(threads, depth);
+  const [finishedOpen, setFinishedOpen] = useState<boolean>(() => openFinishedGroups.has(groupKey));
+
   if (threads.length === 0) return null;
+
+  const isShownByDefault = (child: PluginSidebarThread): boolean =>
+    child.hasPendingInteraction ||
+    isChildRunning(child) ||
+    child.id === activeThreadId ||
+    (childrenByParent.get(child.id) ?? []).some((grandchild) => grandchild.id === activeThreadId);
+  const shown = threads.filter(isShownByDefault);
+  const finished = threads.filter((child) => !isShownByDefault(child));
+  const visibleThreads = finishedOpen ? threads : shown;
 
   return (
     <ul
@@ -57,7 +75,7 @@ export function ChildThreadList({
         depth === 0 ? "ml-[21px] mt-0.5" : "ml-2",
       )}
     >
-      {threads.map((child) => {
+      {visibleThreads.map((child) => {
         const grandchildren = childrenByParent.get(child.id) ?? [];
         const isActive = child.id === activeThreadId;
         const needsYou = child.hasPendingInteraction;
@@ -93,8 +111,8 @@ export function ChildThreadList({
                 >
                   {title}
                 </span>
-                <StatusFlag needsYou={needsYou} running={running} />
-                <span className="shrink-0 font-mono text-2xs tabular-nums text-muted-foreground/50">
+                <StatusMark needsYou={needsYou} running={running} />
+                <span className="shrink-0 text-2xs tabular-nums text-muted-foreground/50">
                   {relativeTimeLabel(child.updatedAt, now)}
                 </span>
               </button>
@@ -115,7 +133,7 @@ export function ChildThreadList({
                       return next;
                     });
                   }}
-                  className="flex shrink-0 items-center gap-0.5 rounded px-1 font-mono text-[9px] tabular-nums text-muted-foreground/50 hover:bg-sidebar-accent hover:text-foreground"
+                  className="flex shrink-0 items-center gap-0.5 rounded px-1 text-2xs tabular-nums text-muted-foreground/50 hover:bg-sidebar-accent hover:text-foreground"
                 >
                   {grandchildren.length}
                   <Icon
@@ -142,28 +160,61 @@ export function ChildThreadList({
           </li>
         );
       })}
+      {finished.length > 0 ? (
+        <li className="list-none">
+          <button
+            type="button"
+            aria-expanded={finishedOpen}
+            aria-label={
+              finishedOpen
+                ? `Hide ${finished.length} finished threads`
+                : `Show ${finished.length} finished threads`
+            }
+            onClick={() => {
+              setFinishedOpen((current) => {
+                const next = !current;
+                if (next) openFinishedGroups.add(groupKey);
+                else openFinishedGroups.delete(groupKey);
+                return next;
+              });
+            }}
+            className="flex h-6 w-full items-center gap-1.5 rounded px-1 text-left text-2xs text-muted-foreground/70 transition-colors hover:bg-sidebar-accent/60 hover:text-foreground motion-reduce:transition-none"
+          >
+            <span className="min-w-0 flex-1 truncate">{finished.length} finished</span>
+            <Icon
+              name="ChevronDown"
+              aria-hidden
+              className={cn(
+                "size-2.5 shrink-0 transition-transform motion-reduce:transition-none",
+                finishedOpen && "rotate-180",
+              )}
+            />
+          </button>
+        </li>
+      ) : null}
     </ul>
   );
 }
 
 /**
- * One flag at most. A thread that is running AND holding a question is, first,
- * holding a question — the run will finish on its own, the question will not.
+ * One mark at most, drawn in the conversation view's quiet language: a static
+ * accent dot for a running child, and the same dot in amber with plain
+ * sentence-case text for one that is holding a question. A thread that is
+ * running AND holding a question is, first, holding a question.
  */
-function StatusFlag({ needsYou, running }: { needsYou: boolean; running: boolean }) {
-  if (!needsYou && !running) return null;
-  return (
-    <span
-      className={cn(
-        "shrink-0 rounded px-1 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em]",
-        needsYou
-          ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-          : "bg-sky-500/15 text-sky-600 dark:text-sky-400",
-      )}
-    >
-      {needsYou ? "Needs you" : "Running"}
-    </span>
-  );
+function StatusMark({ needsYou, running }: { needsYou: boolean; running: boolean }) {
+  if (needsYou) {
+    return (
+      <span className="flex shrink-0 items-center gap-1 text-2xs text-amber-600 dark:text-amber-400">
+        <span className="size-[5px] rounded-full bg-amber-500" aria-hidden />
+        Needs you
+      </span>
+    );
+  }
+  if (running) {
+    return <span className="size-[5px] shrink-0 rounded-full bg-timeline-accent" aria-hidden />;
+  }
+  return null;
 }
 
 function statusWord(needsYou: boolean, running: boolean): string {
