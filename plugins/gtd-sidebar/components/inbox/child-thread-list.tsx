@@ -166,14 +166,14 @@ export function ChildThreadList({
                 </span>
                 <span
                   className={cn(
-                    "min-w-0 flex-1 truncate text-2xs",
+                    "min-w-0 flex-1 truncate text-2xs [@media(pointer:coarse)]:text-xs",
                     isActive || needsYou ? "text-foreground" : "text-muted-foreground/80",
                   )}
                 >
                   {title}
                 </span>
                 <StatusMark needsYou={needsYou} />
-                <span className="shrink-0 text-2xs tabular-nums text-muted-foreground/50">
+                <span className="shrink-0 text-2xs [@media(pointer:coarse)]:text-xs tabular-nums text-muted-foreground/50">
                   {relativeTimeLabel(child.updatedAt, now)}
                 </span>
               </button>
@@ -194,7 +194,7 @@ export function ChildThreadList({
                       return next;
                     });
                   }}
-                  className="flex shrink-0 items-center gap-0.5 rounded px-1 text-2xs tabular-nums text-muted-foreground/50 hover:bg-sidebar-accent hover:text-foreground [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-center"
+                  className="flex shrink-0 items-center gap-0.5 rounded px-1 text-2xs [@media(pointer:coarse)]:text-xs tabular-nums text-muted-foreground/50 hover:bg-sidebar-accent hover:text-foreground [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-center"
                 >
                   {grandchildren.length}
                   <Icon
@@ -239,7 +239,7 @@ export function ChildThreadList({
                 return next;
               });
             }}
-            className="flex h-6 w-full items-center gap-1.5 rounded px-1 text-left text-2xs text-muted-foreground/80 transition-colors hover:bg-sidebar-accent/60 hover:text-foreground motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11"
+            className="flex h-6 w-full items-center gap-1.5 rounded px-1 text-left text-2xs [@media(pointer:coarse)]:text-xs text-muted-foreground/80 transition-colors hover:bg-sidebar-accent/60 hover:text-foreground motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11"
           >
             <span className="min-w-0 flex-1 truncate">{finished.length} finished</span>
             <Icon
@@ -311,7 +311,7 @@ function FinishMark(): JSX.Element {
 function StatusMark({ needsYou }: { needsYou: boolean }) {
   if (needsYou) {
     return (
-      <span className="flex shrink-0 items-center gap-1 text-2xs text-amber-600 dark:text-amber-400">
+      <span className="flex shrink-0 items-center gap-1 text-2xs [@media(pointer:coarse)]:text-xs text-amber-600 dark:text-amber-400">
         <span className="size-[5px] rounded-full bg-amber-500" aria-hidden />
         Needs you
       </span>
