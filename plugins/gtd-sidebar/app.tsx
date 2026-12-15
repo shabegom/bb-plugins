@@ -12,7 +12,7 @@ export default definePluginApp((app) => {
   app.slots.experimental_threadList({
     id: "inbox",
     title: "GTD Sidebar (inbox)",
-    description: "Next Action and Waiting, ordered by section entrance.",
+    description: "Failed, Needs you, Running, Unread, and Idle, ordered by section entrance.",
     component: ThreadInbox,
   });
 

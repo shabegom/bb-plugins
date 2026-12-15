@@ -2,18 +2,33 @@ import {
   experimental_useSidebarThreadActions as useSidebarThreadActions,
   type PluginSidebarThread,
 } from "@get-bb/plugin-sdk/app";
-import { Icon } from "@/components/ui/icon";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { RowContextMenu } from "@/components/inbox/row-context-menu";
 import { STATUS_SLOT_CLASS, StatusOrTime } from "@/components/inbox/status-slot";
 import { threadDisplayTitle } from "@/lib/inbox";
 import { snoozeWakeLabel } from "@/lib/lifecycle";
 
+export type SlimRowShelf = "snoozed" | "settled" | "quiet";
+
+/** The trailing button, per shelf. */
+const TRAILING_ACTION: Record<SlimRowShelf, { label: string; icon: IconName }> = {
+  snoozed: { label: "Wake thread now", icon: "Clock" },
+  settled: { label: "Un-settle thread", icon: "ArrowTurnBackward" },
+  quiet: { label: "Settle thread", icon: "Check" },
+};
+
 /**
- * A parked thread: one line instead of a card. Density comes from the user
- * actually parking work, never from the sidebar guessing what still matters.
+ * A shelved thread: one line instead of a card.
  *
- * Same structure as the card — a full-bleed anchor under the restore button,
+ * Three shelves share this row, and the trailing action is the one thing that
+ * differs. Snoozed and settled are places the user PUT a thread, so their
+ * action undoes that — wake, un-settle. Quiet is not: the sidebar put it there
+ * and will take it back on its own, so there is nothing to undo, and the
+ * useful action is the decision the user might now want to make about a
+ * conversation they are evidently done with — settle it for good.
+ *
+ * Same structure as the card — a full-bleed anchor under the trailing button,
  * because a `<button>` inside an `<a>` is invalid interactive nesting.
  */
 export function SlimRow({
@@ -23,21 +38,27 @@ export function SlimRow({
   wakeAt,
   now,
   onNavigate,
-  onRestore,
+  onTrailingAction,
 }: {
   thread: PluginSidebarThread;
   isActive: boolean;
-  shelf: "snoozed" | "settled";
+  shelf: SlimRowShelf;
   wakeAt: number | null;
   now: number;
   onNavigate: () => void;
-  onRestore: () => void;
+  /** Wake, un-settle, or settle — see {@link TRAILING_ACTION}. */
+  onTrailingAction: () => void;
 }) {
   const actions = useSidebarThreadActions();
   const title = threadDisplayTitle(thread);
 
   return (
-    <RowContextMenu thread={thread}>
+    <RowContextMenu
+      thread={thread}
+      // The trailing button is revealed by hover, which a touch screen does
+      // not have. This is the same action, reachable by long press.
+      park={{ restore: { label: TRAILING_ACTION[shelf].label, run: onTrailingAction } }}
+    >
       <li className="list-none">
         <div
           className={cn(
@@ -95,20 +116,17 @@ export function SlimRow({
             </span>
             <button
               type="button"
-              aria-label={shelf === "snoozed" ? "Wake thread now" : "Un-settle thread"}
+              aria-label={TRAILING_ACTION[shelf].label}
               onClick={(event) => {
                 event.preventDefault();
                 event.stopPropagation();
-                onRestore();
+                onTrailingAction();
               }}
               // Pulled right by its own padding, so the icon — not the hit
               // area — lands on the column.
               className="pointer-events-auto absolute -right-0.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover/slim:opacity-100"
             >
-              <Icon
-                name={shelf === "snoozed" ? "Clock" : "ArrowTurnBackward"}
-                className="size-3.5"
-              />
+              <Icon name={TRAILING_ACTION[shelf].icon} className="size-3.5" />
             </button>
           </span>
         </div>

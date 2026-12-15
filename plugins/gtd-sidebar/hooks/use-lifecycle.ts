@@ -56,9 +56,13 @@ export interface LifecycleApi {
   canPark(thread: PluginSidebarThread): boolean;
   wakeAtFor(thread: PluginSidebarThread): number | null;
   settle(threadId: string): void;
+  /** Settle a whole shelf. One round trip; the backend walks them in order. */
+  settleMany(threadIds: readonly string[]): void;
   unsettle(threadId: string): void;
   snooze(threadId: string, snoozedUntil: number): void;
   unsnooze(threadId: string): void;
+  /** Wake a whole shelf. */
+  unsnoozeMany(threadIds: readonly string[]): void;
 }
 
 /**
@@ -248,6 +252,16 @@ export function useLifecycle(threads: readonly PluginSidebarThread[]): Lifecycle
       canPark: (thread) => canPark(signalsFor(thread)),
       wakeAtFor: (thread) => rows.get(thread.id)?.snoozedUntil ?? null,
       settle: (threadId) => void mutate("settle", threadId),
+      // One call, not one per thread: each settle archives, and an archive
+      // reaches the thread's host. The backend walks them sequentially and
+      // reports how many landed.
+      settleMany: (threadIds) => {
+        if (threadIds.length === 0) return;
+        void rpc.call("settleMany", { threadIds: [...threadIds] });
+      },
+      unsnoozeMany: (threadIds) => {
+        for (const threadId of threadIds) void mutate("unsnooze", threadId);
+      },
       unsettle: (threadId) => void mutate("unsettle", threadId),
       unsnooze: (threadId) => void mutate("unsnooze", threadId),
       snooze: (threadId, snoozedUntil) => {

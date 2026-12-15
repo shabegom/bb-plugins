@@ -4,7 +4,7 @@ import type { PluginSidebarThread } from "@get-bb/plugin-sdk";
 import {
   activeSectionFor,
   childrenOf,
-  filterByProject,
+  hideFilteredProjects,
   hideChildrenOfVisibleParents,
   parentOf,
   partitionActiveSections,
@@ -98,9 +98,16 @@ describe("sortByCreatedAtDescending", () => {
 });
 
 describe("active sections", () => {
-  it("puts quiet work with the user and live work in waiting", () => {
-    assert.equal(activeSectionFor(thread()), "next-action");
-    assert.equal(activeSectionFor(thread({ indicator: "runtime" })), "waiting");
+  it("separates the states the old two-way split ran together", () => {
+    // A read, dormant thread. Nobody is acting on it.
+    assert.equal(activeSectionFor(thread()), "idle");
+    // A finished turn nobody has read: the thing most worth surfacing, and
+    // previously indistinguishable from the dormant case above.
+    assert.equal(activeSectionFor(thread({ isUnread: true })), "unread");
+    // A run that errored. It has stopped and will not restart on its own.
+    assert.equal(activeSectionFor(thread({ indicator: "unread-error" })), "failed");
+    assert.equal(activeSectionFor(thread({ indicator: "waiting-for-input" })), "needs-you");
+    assert.equal(activeSectionFor(thread({ indicator: "runtime" })), "running");
     assert.equal(
       activeSectionFor(
         thread({
@@ -113,11 +120,33 @@ describe("active sections", () => {
           },
         }),
       ),
-      "waiting",
+      "running",
     );
   });
 
-  it("puts a pending interaction in next action even with live work", () => {
+  it("ranks failure above every other state", () => {
+    // An errored run that is also unread and still counts background work is
+    // still, first, a failure.
+    assert.equal(
+      activeSectionFor(
+        thread({
+          indicator: "unread-error",
+          isUnread: true,
+          hasPendingInteraction: true,
+        }),
+      ),
+      "failed",
+    );
+  });
+
+  it("ranks live work above unread, because a running thread has nothing settled to read", () => {
+    assert.equal(
+      activeSectionFor(thread({ isUnread: true, indicator: "runtime" })),
+      "running",
+    );
+  });
+
+  it("puts a pending interaction ahead of live work", () => {
     assert.equal(
       activeSectionFor(
         thread({
@@ -131,7 +160,7 @@ describe("active sections", () => {
           },
         }),
       ),
-      "next-action",
+      "needs-you",
     );
   });
 
@@ -145,7 +174,7 @@ describe("active sections", () => {
     const order = reconcileActiveSectionOrder(null, threads);
     const sections = partitionActiveSections(threads, order);
     assert.deepEqual(
-      sections.nextAction.map((candidate) => candidate.id),
+      sections.idle.map((candidate: PluginSidebarThread) => candidate.id),
       ["a", "b", "c", "d"],
     );
   });
@@ -156,7 +185,7 @@ describe("active sections", () => {
     const updated = [thread({ id: "a", updatedAt: 999, title: "Renamed" }), initial[1]!];
     const next = reconcileActiveSectionOrder(first, updated);
     assert.deepEqual(
-      partitionActiveSections(updated, next).nextAction.map((candidate) => candidate.id),
+      partitionActiveSections(updated, next).idle.map((candidate: PluginSidebarThread) => candidate.id),
       ["a", "b"],
     );
   });
@@ -170,7 +199,7 @@ describe("active sections", () => {
     const transitioned = [thread({ id: "a", updatedAt: 30, indicator: "runtime" }), initial[1]!];
     const next = reconcileActiveSectionOrder(first, transitioned);
     assert.deepEqual(
-      partitionActiveSections(transitioned, next).waiting.map((candidate) => candidate.id),
+      partitionActiveSections(transitioned, next).running.map((candidate: PluginSidebarThread) => candidate.id),
       ["b", "a"],
     );
   });
@@ -181,7 +210,7 @@ describe("active sections", () => {
     const withoutA = reconcileActiveSectionOrder(first, [initial[1]!]);
     const returned = reconcileActiveSectionOrder(withoutA, initial);
     assert.deepEqual(
-      partitionActiveSections(initial, returned).nextAction.map((candidate) => candidate.id),
+      partitionActiveSections(initial, returned).idle.map((candidate: PluginSidebarThread) => candidate.id),
       ["b", "a"],
     );
   });
@@ -193,14 +222,12 @@ describe("active sections", () => {
     ];
     const first = reconcileActiveSectionOrder(null, threads);
     assert.deepEqual(
-      partitionActiveSections(filterByProject(threads, "p2"), first).nextAction.map(
-        (candidate) => candidate.id,
-      ),
+      partitionActiveSections(hideFilteredProjects(threads, new Set(["p1"])), first).idle.map((candidate: PluginSidebarThread) => candidate.id),
       ["b"],
     );
     const next = reconcileActiveSectionOrder(first, threads);
     assert.deepEqual(
-      partitionActiveSections(threads, next).nextAction.map((candidate) => candidate.id),
+      partitionActiveSections(threads, next).idle.map((candidate: PluginSidebarThread) => candidate.id),
       ["a", "b"],
     );
   });
@@ -247,13 +274,24 @@ describe("searchThreadsByTitle", () => {
 });
 
 describe("filtering", () => {
-  it("scopes to one project, or to all", () => {
+  it("hides only the projects named, and everything when none are", () => {
     const threads = [thread({ id: "a", projectId: "p1" }), thread({ id: "b", projectId: "p2" })];
     assert.deepEqual(
-      filterByProject(threads, "p1").map((t) => t.id),
+      hideFilteredProjects(threads, new Set(["p2"])).map((t) => t.id),
       ["a"],
     );
-    assert.equal(filterByProject(threads, null).length, 2);
+    assert.equal(hideFilteredProjects(threads, new Set()).length, 2);
+    assert.equal(hideFilteredProjects(threads, new Set(["p1", "p2"])).length, 0);
+  });
+
+  it("shows a project that is not in the hidden set, so a new project needs no opt-in", () => {
+    // The filter is subtractive. A project the user has never seen — a fresh
+    // checkout, a first thread in a quiet project — must arrive visible.
+    const threads = [thread({ id: "a", projectId: "brand-new" })];
+    assert.deepEqual(
+      hideFilteredProjects(threads, new Set(["p1", "p2"])).map((t) => t.id),
+      ["a"],
+    );
   });
 
   it("drops archived threads", () => {

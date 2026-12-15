@@ -15,17 +15,40 @@ import { cn } from "@/lib/utils";
  * `requestDelete`, which opens BB's confirmation rather than deleting a
  * subtree silently.
  */
+/**
+ * The sidebar's own park actions, offered here as well as on the row.
+ *
+ * On the row they live behind `group-hover`, which does not exist on a touch
+ * screen — so in the PWA on a phone, snooze and settle were unreachable
+ * entirely. A long press opens this menu on touch and a right click opens it
+ * with a mouse, so putting them here is what makes the plugin's two core
+ * actions available on every device rather than only the ones with a cursor.
+ */
+export interface RowParkActions {
+  /** Both present only while the thread can be parked at all. */
+  onSnoozeUntilTomorrow?: () => void;
+  onSettle?: () => void;
+  /** For a row already on a shelf: wake it, or take the settle back. */
+  restore?: { label: string; run: () => void };
+}
+
 export function RowContextMenu({
   thread,
+  park,
   children,
 }: {
   thread: PluginSidebarThread;
+  park?: RowParkActions;
   children: ReactNode;
 }) {
   const actions = useSidebarThreadActions();
 
   return (
-    <ContextMenu.Root>
+    // Not modal, for the reason the project filter is not: on iOS the
+    // installed PWA is Safari, and marking the app root `aria-hidden` to open
+    // a row menu is the shape that stalls it. Long press still opens this on
+    // touch; right click still opens it with a mouse.
+    <ContextMenu.Root modal={false}>
       <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
       <ContextMenu.Portal>
         <ContextMenu.Content
@@ -33,6 +56,12 @@ export function RowContextMenu({
           className="z-50 min-w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md"
         >
           <Item onSelect={() => actions.open(thread.id, { split: true })}>Open in split</Item>
+          {park?.onSnoozeUntilTomorrow || park?.onSettle || park?.restore ? <Separator /> : null}
+          {park?.onSnoozeUntilTomorrow ? (
+            <Item onSelect={park.onSnoozeUntilTomorrow}>Snooze until tomorrow</Item>
+          ) : null}
+          {park?.onSettle ? <Item onSelect={park.onSettle}>Settle</Item> : null}
+          {park?.restore ? <Item onSelect={park.restore.run}>{park.restore.label}</Item> : null}
           <Separator />
           <Item onSelect={() => void actions.setRead(thread.id, thread.isUnread)}>
             {thread.isUnread ? "Mark read" : "Mark unread"}

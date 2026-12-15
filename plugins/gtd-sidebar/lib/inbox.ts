@@ -14,17 +14,53 @@ export function sortByCreatedAtDescending<
   );
 }
 
-export type ActiveSection = "next-action" | "waiting";
+/**
+ * The five states an active thread can be in, in the order a person cares.
+ *
+ * This replaces a two-way split ("Next Action" / "Waiting") that answered only
+ * "can I act". Two things were wrong with it. "Waiting" never said who was
+ * waiting for whom — it meant the AGENT was busy, which reads as the opposite.
+ * And "Next Action" was three different situations wearing one label: a run
+ * that FAILED, a question the agent is blocked on, and a finished turn nobody
+ * has read yet all sat beside threads that were merely dormant.
+ */
+export type ActiveSection = "failed" | "needs-you" | "running" | "unread" | "idle";
+
+/** Section order, and therefore render order: most urgent first. */
+export const ACTIVE_SECTIONS: readonly ActiveSection[] = [
+  "failed",
+  "needs-you",
+  "running",
+  "unread",
+  "idle",
+];
+
+/** What each section is called on screen. */
+export const ACTIVE_SECTION_LABEL: Record<ActiveSection, string> = {
+  failed: "Failed",
+  "needs-you": "Needs you",
+  running: "Running",
+  unread: "Unread",
+  idle: "Idle",
+};
 
 /**
- * The active section whose next move can change the thread.
+ * Which state a thread is in. Total, and ordered by priority rather than by
+ * field, because several can be true at once.
  *
- * A pending interaction always needs the user, even when background work is
- * still live. Otherwise any foreground or background work means the user is
- * waiting for the agent; a quiet thread is ready for the user's next action.
+ * Failure outranks everything: a run that errored is the one case where the
+ * thread has stopped and will not start again on its own. A pending question
+ * outranks live work, because an agent that is still running a background task
+ * while blocked on an answer is still blocked on the answer. Work outranks
+ * unread, because a thread mid-flight has nothing settled to read yet — the
+ * unread turn it eventually produces is what puts it in `unread` afterwards.
  */
 export function activeSectionFor(thread: PluginSidebarThread): ActiveSection {
-  return thread.hasPendingInteraction || !isThreadWorking(thread) ? "next-action" : "waiting";
+  if (thread.indicator === "unread-error") return "failed";
+  if (thread.hasPendingInteraction || thread.indicator === "waiting-for-input") return "needs-you";
+  if (isThreadWorking(thread)) return "running";
+  if (thread.isUnread) return "unread";
+  return "idle";
 }
 
 interface ActiveSectionOrderEntry {
@@ -55,7 +91,7 @@ function compareInitialEntrance(left: PluginSidebarThread, right: PluginSidebarT
 /**
  * Reconcile every active, unpinned thread against its mounted-list order.
  *
- * Callers must pass the unfiltered active set. Project scope, search, and child
+ * Callers must pass the unfiltered active set. The project filter, search, and child
  * hiding affect presentation only and must not look like section exits.
  */
 export function reconcileActiveSectionOrder(
@@ -84,26 +120,25 @@ export function reconcileActiveSectionOrder(
   return { entries, nextSequence };
 }
 
-/** Split visible active threads and retain their mounted entrance order. */
+/**
+ * Split visible active threads by section, each retaining its mounted entrance
+ * order. Every section is present, empty ones included, so a caller can render
+ * {@link ACTIVE_SECTIONS} in order without checking for holes.
+ */
 export function partitionActiveSections(
   threads: readonly PluginSidebarThread[],
   order: ActiveSectionOrder,
-): {
-  nextAction: PluginSidebarThread[];
-  waiting: PluginSidebarThread[];
-} {
-  const nextAction: PluginSidebarThread[] = [];
-  const waiting: PluginSidebarThread[] = [];
-  for (const thread of threads) {
-    (activeSectionFor(thread) === "next-action" ? nextAction : waiting).push(thread);
-  }
+): Record<ActiveSection, PluginSidebarThread[]> {
+  const sections = Object.fromEntries(
+    ACTIVE_SECTIONS.map((section) => [section, [] as PluginSidebarThread[]]),
+  ) as Record<ActiveSection, PluginSidebarThread[]>;
+  for (const thread of threads) sections[activeSectionFor(thread)].push(thread);
   const byEntrance = (left: PluginSidebarThread, right: PluginSidebarThread) =>
     (order.entries.get(left.id)?.sequence ?? Number.MAX_SAFE_INTEGER) -
       (order.entries.get(right.id)?.sequence ?? Number.MAX_SAFE_INTEGER) ||
     left.id.localeCompare(right.id);
-  nextAction.sort(byEntrance);
-  waiting.sort(byEntrance);
-  return { nextAction, waiting };
+  for (const section of ACTIVE_SECTIONS) sections[section].sort(byEntrance);
+  return sections;
 }
 
 export function threadDisplayTitle(thread: PluginSidebarThread): string {
@@ -123,19 +158,21 @@ export function searchThreadsByTitle(
   return threads.filter((thread) => threadDisplayTitle(thread).toLowerCase().includes(normalized));
 }
 
-export interface ProjectScope {
-  /** Project id, or null for "all projects". */
-  id: string | null;
-  name: string;
-}
-
-/** Threads in the chosen scope; every thread when the scope is null. */
-export function filterByProject(
+/**
+ * Every thread except the ones whose project the user filtered out.
+ *
+ * Subtractive, not selective: the user names what they do not want to see, and
+ * a project that appears later — a new checkout, a first thread in a project
+ * that had none — is visible without being chosen. Choosing what to include
+ * has the opposite failure, where the useful new thing is silently absent
+ * until someone notices and opts in.
+ */
+export function hideFilteredProjects(
   threads: readonly PluginSidebarThread[],
-  projectId: string | null,
+  hiddenProjectIds: ReadonlySet<string>,
 ): PluginSidebarThread[] {
-  if (projectId === null) return [...threads];
-  return threads.filter((thread) => thread.projectId === projectId);
+  if (hiddenProjectIds.size === 0) return [...threads];
+  return threads.filter((thread) => !hiddenProjectIds.has(thread.projectId));
 }
 
 /**
@@ -172,7 +209,7 @@ export function partitionPinned(threads: readonly PluginSidebarThread[]): {
  * instead — a flat inbox has nowhere to nest them.
  *
  * A child is only hidden when its parent is actually on screen. An orphan
- * (parent archived, deleted, or filtered out by the project scope) stays in
+ * (parent archived, deleted, or filtered out by the project filter) stays in
  * the list, because hiding it would make it unreachable everywhere.
  */
 export function hideChildrenOfVisibleParents(
