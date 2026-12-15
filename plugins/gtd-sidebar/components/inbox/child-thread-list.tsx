@@ -97,12 +97,15 @@ export function ChildThreadList({
                 aria-label={`Open child thread: ${title}, ${statusWord(needsYou, running)}`}
                 onClick={() => onOpen(child.id)}
                 className={cn(
-                  "group/child relative flex h-6 w-full items-center gap-1.5 rounded px-1 text-left transition-colors motion-reduce:transition-none",
+                  "group/child relative flex h-6 min-w-0 flex-1 items-center gap-1.5 rounded px-1 text-left transition-colors motion-reduce:transition-none",
                   isActive ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60",
                   needsYou && "bg-amber-500/10 hover:bg-amber-500/15",
                 )}
               >
-                <Disc thread={child} className="size-2 border-0" />
+                <Disc
+                  thread={child}
+                  className={cn("size-2 border-0", running && "ring-1 ring-timeline-accent ring-offset-1 ring-offset-sidebar")}
+                />
                 <span
                   className={cn(
                     "min-w-0 flex-1 truncate text-2xs",
@@ -111,7 +114,7 @@ export function ChildThreadList({
                 >
                   {title}
                 </span>
-                <StatusMark needsYou={needsYou} running={running} />
+                <StatusMark needsYou={needsYou} />
                 <span className="shrink-0 text-2xs tabular-nums text-muted-foreground/50">
                   {relativeTimeLabel(child.updatedAt, now)}
                 </span>
@@ -178,14 +181,14 @@ export function ChildThreadList({
                 return next;
               });
             }}
-            className="flex h-6 w-full items-center gap-1.5 rounded px-1 text-left text-2xs text-muted-foreground/70 transition-colors hover:bg-sidebar-accent/60 hover:text-foreground motion-reduce:transition-none"
+            className="flex h-6 w-full items-center gap-1.5 rounded px-1 text-left text-2xs text-muted-foreground/80 transition-colors hover:bg-sidebar-accent/60 hover:text-foreground motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11"
           >
             <span className="min-w-0 flex-1 truncate">{finished.length} finished</span>
             <Icon
               name="ChevronDown"
               aria-hidden
               className={cn(
-                "size-2.5 shrink-0 transition-transform motion-reduce:transition-none",
+                "size-2.5 shrink-0 transition-transform duration-(--motion-quick) ease-(--ease-standard) motion-reduce:transition-none",
                 finishedOpen && "rotate-180",
               )}
             />
@@ -202,7 +205,7 @@ export function ChildThreadList({
  * sentence-case text for one that is holding a question. A thread that is
  * running AND holding a question is, first, holding a question.
  */
-function StatusMark({ needsYou, running }: { needsYou: boolean; running: boolean }) {
+function StatusMark({ needsYou }: { needsYou: boolean }) {
   if (needsYou) {
     return (
       <span className="flex shrink-0 items-center gap-1 text-2xs text-amber-600 dark:text-amber-400">
@@ -210,9 +213,6 @@ function StatusMark({ needsYou, running }: { needsYou: boolean; running: boolean
         Needs you
       </span>
     );
-  }
-  if (running) {
-    return <span className="size-[5px] shrink-0 rounded-full bg-timeline-accent" aria-hidden />;
   }
   return null;
 }

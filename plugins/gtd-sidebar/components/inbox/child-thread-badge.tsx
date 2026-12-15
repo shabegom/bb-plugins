@@ -89,7 +89,7 @@ export function ChildThreadBadge({
           <Disc thread={null} className="-ml-1 size-2.5 border-[1.5px] border-background" />
         ) : null}
       </span>
-      <span className="font-mono tabular-nums">{count}</span>
+      <span className="tabular-nums">{count}</span>
       <Icon
         name="ChevronDown"
         aria-hidden

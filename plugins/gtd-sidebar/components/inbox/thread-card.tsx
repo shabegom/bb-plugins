@@ -259,7 +259,7 @@ export function ThreadCard({
               {branchName ? (
                 <span className="flex min-w-0 shrink-[9999] items-center gap-0.5 text-muted-foreground/50">
                   <Icon name="GitBranch" aria-hidden className="size-2.5 shrink-0" />
-                  <span className="min-w-0 truncate font-mono">{branchName}</span>
+                  <span className="min-w-0 truncate">{branchName}</span>
                 </span>
               ) : thread.host ? (
                 <span className="flex min-w-0 shrink-[9999] items-center gap-0.5 text-muted-foreground/50">
@@ -318,7 +318,7 @@ export function ThreadCard({
                 onClick={(event) => event.stopPropagation()}
                 title={`${pullRequest.title}\n${pullRequestStatusLabel(pullRequest)}`}
                 className={cn(
-                  "relative shrink-0 font-mono hover:underline",
+                  "relative shrink-0 hover:underline",
                   pullRequestToneClass(pullRequest),
                 )}
               >
@@ -334,7 +334,7 @@ export function ThreadCard({
             {hasStatusGlyph(thread.indicator) ? (
               <span
                 title={`Updated ${relativeTimeLabel(thread.updatedAt, now)} ago`}
-                className="shrink-0 font-mono tabular-nums text-muted-foreground/50"
+                className="shrink-0 tabular-nums text-muted-foreground/50"
               >
                 {relativeTimeLabel(thread.updatedAt, now)}
               </span>
@@ -503,7 +503,7 @@ function ActivityCount({
     <span
       aria-label={`${count} ${label}`}
       title={`${count} ${label}`}
-      className="flex shrink-0 items-center gap-0.5 rounded bg-muted px-1 font-mono text-2xs tabular-nums text-muted-foreground/70"
+      className="flex shrink-0 items-center gap-0.5 rounded bg-muted px-1 text-2xs tabular-nums text-muted-foreground/70"
     >
       <Icon name={icon} aria-hidden className="size-2.5" />
       {count}
